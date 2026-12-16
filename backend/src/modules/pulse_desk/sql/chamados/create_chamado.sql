@@ -1,0 +1,32 @@
+INSERT INTO chamados (
+  protocolo,
+  titulo,
+  descricao,
+  fila_id,
+  prioridade,
+  status,
+  solicitante_nome,
+  solicitante_email,
+  responsavel_id,
+  responsavel_nome,
+  sla_due_at
+)
+VALUES ($1, $2, $3, $4, $5, 'aberto', $6, $7, $8, $9, $10)
+RETURNING
+  id,
+  protocolo,
+  titulo,
+  descricao,
+  fila_id,
+  prioridade,
+  status,
+  solicitante_nome,
+  solicitante_email,
+  responsavel_id,
+  responsavel_nome,
+  sla_due_at,
+  sla_notified_at,
+  resolved_at,
+  closed_at,
+  created_at,
+  updated_at;
