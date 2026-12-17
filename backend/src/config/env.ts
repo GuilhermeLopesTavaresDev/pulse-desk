@@ -19,6 +19,7 @@ const envSchema = z.object({
     .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
     .default('info'),
   SLA_WEBHOOK_URL: z.string().optional().default(''),
+  SLA_POLL_INTERVAL_MS: z.coerce.number().int().min(5000).default(60000),
 });
 
 const parsed = envSchema.safeParse(process.env);

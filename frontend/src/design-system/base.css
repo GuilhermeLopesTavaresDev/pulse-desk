@@ -100,7 +100,7 @@ button {
   height: 28px;
   border-radius: var(--radius-md);
   background: var(--accent-cobalt);
-  color: #ffffff;
+  color: var(--accent-contrast);
   display: grid;
   place-items: center;
   flex-shrink: 0;
@@ -190,16 +190,15 @@ button {
 .pd-nav-count.cobalt {
   background: var(--accent-cobalt-soft);
   border-color: var(--accent-cobalt-border);
-  color: #60a5fa;
+  color: var(--accent-cobalt);
 }
 
 .pd-sidebar-footer {
   margin-top: auto;
-  padding: 10px 10px 4px;
+  padding: 12px 8px 4px;
   border-top: 1px solid var(--border-hairline);
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
   gap: 8px;
 }
 
@@ -309,7 +308,7 @@ button {
 
 .pd-btn:hover:not(:disabled) {
   background: var(--bg-hover);
-  border-color: #364563;
+  border-color: var(--border-strong);
 }
 
 .pd-btn:disabled {
@@ -332,7 +331,7 @@ button {
 .pd-btn-primary {
   background: var(--accent-cobalt);
   border-color: var(--accent-cobalt);
-  color: #ffffff;
+  color: var(--accent-contrast);
 }
 
 .pd-btn-primary:hover:not(:disabled) {
@@ -355,7 +354,7 @@ button {
 .pd-btn-danger {
   background: var(--sla-breached-soft);
   border-color: var(--sla-breached-border);
-  color: #fca5a5;
+  color: var(--sla-breached);
 }
 
 .pd-btn-danger:hover:not(:disabled) {
@@ -399,7 +398,7 @@ button {
 .pd-badge-cobalt {
   background: var(--accent-cobalt-soft);
   border-color: var(--accent-cobalt-border);
-  color: #60a5fa;
+  color: var(--accent-cobalt);
 }
 
 /* Inputs & Forms */
@@ -488,7 +487,7 @@ button {
   background: var(--bg-panel);
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-lg);
-  padding: 14px 16px;
+  padding: var(--card-pad);
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -629,7 +628,7 @@ button {
   border: none;
   border-bottom: 1px solid var(--border-hairline);
   border-left: 2px solid transparent;
-  padding: 11px 14px;
+  padding: var(--row-pad-y) 14px;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -665,7 +664,7 @@ button {
 .pd-drawer-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(5, 8, 13, 0.72);
+  background: var(--backdrop-overlay);
   z-index: 60;
   display: flex;
   justify-content: flex-end;
@@ -698,7 +697,7 @@ button {
 .pd-cmd-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(5, 8, 13, 0.76);
+  background: var(--backdrop-overlay);
   z-index: 70;
   display: flex;
   align-items: flex-start;
@@ -797,6 +796,203 @@ button {
   display: flex;
   flex-direction: column;
   gap: 3px;
+}
+
+/* Auth Screen */
+.pd-auth-screen {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--bg-canvas);
+}
+
+.pd-auth-card {
+  width: min(440px, 100%);
+  background: var(--bg-panel);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.pd-segmented {
+  display: inline-flex;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  padding: 3px;
+  gap: 3px;
+}
+
+.pd-segmented-btn {
+  flex: 1;
+  border: none;
+  border-radius: var(--radius-sm);
+  padding: 6px 12px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  font-weight: 500;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.pd-segmented-btn.active {
+  background: var(--accent-cobalt);
+  color: var(--accent-contrast);
+}
+
+/* Error Banner & Alert */
+.pd-error-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: var(--sla-breached-soft);
+  border: 1px solid var(--sla-breached-border);
+  color: var(--sla-breached);
+  font-size: 0.81rem;
+}
+
+.pd-callout-warn {
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--sla-risk-soft);
+  border: 1px solid var(--sla-risk-border);
+  color: var(--text-primary);
+  font-size: 0.8rem;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Modular Data Table */
+.pd-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.pd-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.81rem;
+}
+
+.pd-table th {
+  text-align: left;
+  padding: var(--cell-pad-y) var(--cell-pad-x);
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  background: var(--bg-sidebar);
+  border-bottom: 1px solid var(--border-hairline);
+  white-space: nowrap;
+}
+
+.pd-table td {
+  padding: var(--cell-pad-y) var(--cell-pad-x);
+  border-bottom: 1px solid var(--border-hairline);
+  color: var(--text-primary);
+  vertical-align: middle;
+}
+
+.pd-table tbody tr {
+  transition: background 100ms ease;
+}
+
+.pd-table tbody tr.clickable {
+  cursor: pointer;
+}
+
+.pd-table tbody tr.clickable:hover {
+  background: var(--bg-subsurface);
+}
+
+.pd-table tbody tr.selected {
+  background: var(--bg-selected);
+}
+
+/* Popover */
+.pd-popover-anchor {
+  position: relative;
+}
+
+.pd-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  width: 280px;
+  z-index: 40;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* Tabs */
+.pd-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.pd-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 14px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+  font-weight: 500;
+  margin-bottom: -1px;
+  transition: color 120ms ease, border-color 120ms ease;
+}
+
+.pd-tab:hover {
+  color: var(--text-primary);
+}
+
+.pd-tab.active {
+  color: var(--text-primary);
+  border-bottom-color: var(--accent-cobalt);
+}
+
+/* Color Swatches */
+.pd-swatch-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pd-swatch {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-md);
+  border: 2px solid transparent;
+  padding: 0;
+  transition: transform 100ms ease, border-color 100ms ease;
+}
+
+.pd-swatch:hover {
+  transform: scale(1.06);
+}
+
+.pd-swatch.active {
+  border-color: var(--text-primary);
 }
 
 /* Responsive */

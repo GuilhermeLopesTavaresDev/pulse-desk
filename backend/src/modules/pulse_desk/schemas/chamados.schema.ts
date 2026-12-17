@@ -34,6 +34,19 @@ export const createChamadoSchema = z.object({
   responsavelNome: z.string().trim().min(2).max(120).nullable().optional(),
 });
 
+export const updateChamadoSchema = z
+  .object({
+    titulo: z.string().trim().min(4).max(180).optional(),
+    descricao: z.string().trim().min(8).max(4000).optional(),
+    filaId: z.string().uuid('ID da fila inválido').optional(),
+    prioridade: prioridadeEnum.optional(),
+    solicitanteNome: z.string().trim().min(2).max(120).optional(),
+    solicitanteEmail: z.string().trim().email().max(160).optional(),
+  })
+  .refine((data) => Object.keys(data).length > 0, {
+    message: 'Informe ao menos um campo para atualização.',
+  });
+
 export const updateChamadoStatusSchema = z.object({
   status: statusEnum,
   observacao: z.string().trim().max(500).optional(),
@@ -45,13 +58,14 @@ export const assignChamadoSchema = z.object({
 });
 
 export const createComentarioSchema = z.object({
-  autorNome: z.string().trim().min(2, 'Nome do autor é obrigatório').max(120),
+  autorNome: z.string().trim().min(2).max(120).optional(),
   conteudo: z.string().trim().min(2, 'Conteúdo do comentário é obrigatório').max(3000),
   interno: z.boolean().optional().default(false),
 });
 
 export type ListChamadosQuery = z.infer<typeof listChamadosQuerySchema>;
 export type CreateChamadoInput = z.infer<typeof createChamadoSchema>;
+export type UpdateChamadoInput = z.infer<typeof updateChamadoSchema>;
 export type UpdateChamadoStatusInput = z.infer<typeof updateChamadoStatusSchema>;
 export type AssignChamadoInput = z.infer<typeof assignChamadoSchema>;
 export type CreateComentarioInput = z.infer<typeof createComentarioSchema>;

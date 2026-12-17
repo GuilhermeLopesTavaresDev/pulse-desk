@@ -8,6 +8,7 @@ import {
 } from '../modules/notifications/repositories/notifications.repository';
 
 export interface DispatchNotificationInput {
+  tenantId: string;
   chamadoId?: string | null;
   tipo: NotificationType;
   titulo: string;
@@ -23,6 +24,7 @@ export const notificationDispatcher = {
   ): Promise<NotificationRecord> {
     const notification = await notificationsRepository.create(
       {
+        tenantId: input.tenantId,
         chamadoId: input.chamadoId ?? null,
         tipo: input.tipo,
         titulo: input.titulo,
@@ -35,6 +37,7 @@ export const notificationDispatcher = {
     if (input.sendWebhook && env.SLA_WEBHOOK_URL) {
       void this.postWebhook({
         event: input.tipo,
+        tenantId: input.tenantId,
         notificationId: notification.id,
         titulo: input.titulo,
         mensagem: input.mensagem,

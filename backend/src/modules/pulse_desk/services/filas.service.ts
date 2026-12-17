@@ -13,12 +13,12 @@ function slugify(input: string): string {
 }
 
 export const filasService = {
-  async listFilas(): Promise<FilaRecord[]> {
-    return filasRepository.list();
+  async listFilas(tenantId: string): Promise<FilaRecord[]> {
+    return filasRepository.list(tenantId);
   },
 
-  async getFilaById(id: string): Promise<FilaRecord> {
-    const fila = await filasRepository.findById(id);
+  async getFilaById(id: string, tenantId: string): Promise<FilaRecord> {
+    const fila = await filasRepository.findById(id, tenantId);
     if (!fila) {
       throw new AppError('Fila não encontrada.', 404, 'FILA_NOT_FOUND');
     }
@@ -26,49 +26,62 @@ export const filasService = {
   },
 
   async createFila(
+    tenantId: string,
     input: CreateFilaInput,
-    actor: { id?: string | null; name: string },
+    actor: { id: string; name: string },
   ): Promise<FilaRecord> {
     const slug = input.slug ?? slugify(input.nome);
-    const created = await filasRepository.create({
-      nome: input.nome,
-      slug,
-      descricao: input.descricao ?? '',
-      sla_critica_min: input.sla_critica_min,
-      sla_alta_min: input.sla_alta_min,
-      sla_media_min: input.sla_media_min,
-      sla_baixa_min: input.sla_baixa_min,
-      ativa: input.ativa ?? true,
-    });
+    try {
+      const created = await filasRepository.create({
+        tenantId,
+        nome: input.nome,
+        slug,
+        descricao: input.descricao ?? '',
+        sla_critica_min: input.sla_critica_min,
+        sla_alta_min: input.sla_alta_min,
+        sla_media_min: input.sla_media_min,
+        sla_baixa_min: input.sla_baixa_min,
+        ativa: input.ativa ?? true,
+      });
 
-    await logsService.recordEvent({
-      actorId: actor.id ?? null,
-      actorName: actor.name,
-      entity: 'fila',
-      entityId: created.id,
-      action: 'created',
-      metadata: {
-        nome: created.nome,
-        slug: created.slug,
-        sla_critica_min: created.sla_critica_min,
-      },
-    });
+      await logsService.recordEvent({
+        tenantId,
+        actorId: actor.id,
+        actorName: actor.name,
+        entity: 'fila',
+        entityId: created.id,
+        action: 'created',
+        metadata: {
+          nome: created.nome,
+          slug: created.slug,
+          sla_critica_min: created.sla_critica_min,
+        },
+      });
 
-    return created;
+      return created;
+    } catch (error) {
+      const pgCode = (error as { code?: string })?.code;
+      if (pgCode === '23505') {
+        throw new AppError('Já existe uma fila com este slug nesta organização.', 409, 'FILA_DUPLICATE');
+      }
+      throw error;
+    }
   },
 
   async updateFila(
     id: string,
+    tenantId: string,
     input: UpdateFilaInput,
-    actor: { id?: string | null; name: string },
+    actor: { id: string; name: string },
   ): Promise<FilaRecord> {
-    const updated = await filasRepository.update(id, input);
+    const updated = await filasRepository.update(id, tenantId, input);
     if (!updated) {
       throw new AppError('Fila não encontrada.', 404, 'FILA_NOT_FOUND');
     }
 
     await logsService.recordEvent({
-      actorId: actor.id ?? null,
+      tenantId,
+      actorId: actor.id,
       actorName: actor.name,
       entity: 'fila',
       entityId: updated.id,
@@ -77,5 +90,38 @@ export const filasService = {
     });
 
     return updated;
+  },
+
+  async deleteFila(
+    id: string,
+    tenantId: string,
+    actor: { id: string; name: string },
+  ): Promise<void> {
+    const fila = await filasRepository.findById(id, tenantId);
+    if (!fila) {
+      throw new AppError('Fila não encontrada.', 404, 'FILA_NOT_FOUND');
+    }
+
+    const totalChamados = await filasRepository.countChamados(id, tenantId);
+    if (totalChamados > 0) {
+      throw new AppError(
+        'Não é possível excluir uma fila que possui chamados vinculados. Desative-a em vez de excluir.',
+        409,
+        'FILA_IN_USE',
+        { totalChamados },
+      );
+    }
+
+    await filasRepository.remove(id, tenantId);
+
+    await logsService.recordEvent({
+      tenantId,
+      actorId: actor.id,
+      actorName: actor.name,
+      entity: 'fila',
+      entityId: id,
+      action: 'deleted',
+      metadata: { nome: fila.nome, slug: fila.slug },
+    });
   },
 };

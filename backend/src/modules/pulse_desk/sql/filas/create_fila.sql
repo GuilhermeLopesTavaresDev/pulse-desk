@@ -1,4 +1,5 @@
 INSERT INTO filas (
+  tenant_id,
   nome,
   slug,
   descricao,
@@ -8,9 +9,10 @@ INSERT INTO filas (
   sla_baixa_min,
   ativa
 )
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 RETURNING
   id,
+  tenant_id,
   nome,
   slug,
   descricao,

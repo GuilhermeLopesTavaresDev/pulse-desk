@@ -1,5 +1,6 @@
 SELECT
   f.id,
+  f.tenant_id,
   f.nome,
   f.slug,
   f.descricao,
@@ -10,11 +11,15 @@ SELECT
   f.ativa,
   f.created_at,
   f.updated_at,
-  COUNT(c.id) FILTER (WHERE c.status IN ('aberto', 'em_andamento', 'aguardando_cliente'))::int AS chamados_ativos
+  COUNT(c.id) FILTER (
+    WHERE c.status NOT IN ('resolvido', 'fechado')
+  )::int AS chamados_ativos
 FROM filas f
-LEFT JOIN chamados c ON c.fila_id = f.id
+LEFT JOIN chamados c ON c.fila_id = f.id AND c.tenant_id = f.tenant_id
+WHERE f.tenant_id = $1
 GROUP BY
   f.id,
+  f.tenant_id,
   f.nome,
   f.slug,
   f.descricao,
@@ -25,4 +30,4 @@ GROUP BY
   f.ativa,
   f.created_at,
   f.updated_at
-ORDER BY f.nome ASC;
+ORDER BY f.ativa DESC, f.nome ASC;

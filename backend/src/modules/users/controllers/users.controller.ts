@@ -3,9 +3,13 @@ import { AppError } from '../../../plugins/error-handler.plugin';
 import { usersService } from '../services/users.service';
 
 export const usersController = {
-  async register(req: Request, res: Response, next: NextFunction): Promise<void> {
+  async registerTenant(
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> {
     try {
-      const result = await usersService.register(req.body);
+      const result = await usersService.registerTenant(req.body);
       res.status(201).json(result);
     } catch (error) {
       next(error);
@@ -23,11 +27,36 @@ export const usersController = {
 
   async me(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      if (!req.authUser) {
+      if (!req.user || !req.tenantId) {
         throw new AppError('Usuário não autenticado.', 401, 'UNAUTHORIZED');
       }
-      const user = await usersService.getProfile(req.authUser.sub);
-      res.status(200).json({ user });
+      const session = await usersService.getSession(
+        req.user.id,
+        req.tenantId,
+        req.user,
+      );
+      res.status(200).json(session);
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  async changePassword(
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> {
+    try {
+      if (!req.user || !req.tenantId) {
+        throw new AppError('Usuário não autenticado.', 401, 'UNAUTHORIZED');
+      }
+      await usersService.changePassword(
+        req.user.id,
+        req.tenantId,
+        req.user.name,
+        req.body,
+      );
+      res.status(200).json({ updated: true });
     } catch (error) {
       next(error);
     }

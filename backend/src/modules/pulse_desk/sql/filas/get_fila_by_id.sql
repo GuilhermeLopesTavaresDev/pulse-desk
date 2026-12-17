@@ -1,5 +1,6 @@
 SELECT
   id,
+  tenant_id,
   nome,
   slug,
   descricao,
@@ -12,4 +13,5 @@ SELECT
   updated_at
 FROM filas
 WHERE id = $1
+  AND tenant_id = $2
 LIMIT 1;

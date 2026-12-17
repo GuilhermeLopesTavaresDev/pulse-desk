@@ -23,6 +23,7 @@ interface MonitorSlaViewProps {
   chamados: Chamado[];
   loading: boolean;
   dispatching: boolean;
+  canDispatch: boolean;
   onRefresh: () => void;
   onDispatchAlerts: () => void;
   onSelectChamado: (chamadoId: string) => void;
@@ -45,6 +46,7 @@ export function MonitorSlaView({
   chamados,
   loading,
   dispatching,
+  canDispatch,
   onRefresh,
   onDispatchAlerts,
   onSelectChamado,
@@ -76,10 +78,12 @@ export function MonitorSlaView({
             <RefreshCw size={14} />
             Atualizar
           </Button>
-          <Button variant="primary" onClick={onDispatchAlerts} disabled={dispatching}>
-            <BellRing size={14} />
-            {dispatching ? 'Disparando...' : 'Disparar Alerta de SLA'}
-          </Button>
+          {canDispatch && (
+            <Button variant="primary" onClick={onDispatchAlerts} disabled={dispatching}>
+              <BellRing size={14} />
+              {dispatching ? 'Disparando...' : 'Disparar Alerta de SLA'}
+            </Button>
+          )}
         </div>
       </div>
 

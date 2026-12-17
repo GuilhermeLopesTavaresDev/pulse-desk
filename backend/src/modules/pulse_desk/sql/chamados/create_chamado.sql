@@ -1,4 +1,5 @@
 INSERT INTO chamados (
+  tenant_id,
   protocolo,
   titulo,
   descricao,
@@ -11,9 +12,10 @@ INSERT INTO chamados (
   responsavel_nome,
   sla_due_at
 )
-VALUES ($1, $2, $3, $4, $5, 'aberto', $6, $7, $8, $9, $10)
+VALUES ($1, $2, $3, $4, $5, $6, 'aberto', $7, $8, $9, $10, $11)
 RETURNING
   id,
+  tenant_id,
   protocolo,
   titulo,
   descricao,

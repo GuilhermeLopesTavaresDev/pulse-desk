@@ -11,6 +11,7 @@ export type NotificationType =
 
 export interface NotificationRecord {
   id: string;
+  tenant_id: string;
   chamado_id: string | null;
   tipo: NotificationType;
   titulo: string;
@@ -22,11 +23,13 @@ export interface NotificationRecord {
 
 export const notificationsRepository = {
   async list(params: {
+    tenantId: string;
     onlyUnread: boolean;
     limit: number;
   }): Promise<NotificationRecord[]> {
     const sql = loadSql('notifications/sql/notifications/list_notifications.sql');
     const result = await query<NotificationRecord>(sql, [
+      params.tenantId,
       params.onlyUnread,
       params.limit,
     ]);
@@ -35,6 +38,7 @@ export const notificationsRepository = {
 
   async create(
     params: {
+      tenantId: string;
       chamadoId?: string | null;
       tipo: NotificationType;
       titulo: string;
@@ -47,6 +51,7 @@ export const notificationsRepository = {
     const result = await query<NotificationRecord>(
       sql,
       [
+        params.tenantId,
         params.chamadoId ?? null,
         params.tipo,
         params.titulo,
@@ -58,9 +63,12 @@ export const notificationsRepository = {
     return result.rows[0];
   },
 
-  async markAsRead(id: string): Promise<NotificationRecord | null> {
+  async markAsRead(
+    id: string,
+    tenantId: string,
+  ): Promise<NotificationRecord | null> {
     const sql = loadSql('notifications/sql/notifications/mark_notification_read.sql');
-    const result = await query<NotificationRecord>(sql, [id]);
+    const result = await query<NotificationRecord>(sql, [id, tenantId]);
     return result.rows[0] ?? null;
   },
 };

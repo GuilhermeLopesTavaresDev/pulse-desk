@@ -2,10 +2,10 @@ import { NextFunction, Request, Response } from 'express';
 import { filasService } from '../services/filas.service';
 
 export const filasController = {
-  async list(_req: Request, res: Response, next: NextFunction): Promise<void> {
+  async list(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const data = await filasService.listFilas();
-      res.status(200).json({ data, total: data.length });
+      const filas = await filasService.listFilas(req.tenantId!);
+      res.status(200).json({ data: filas, total: filas.length });
     } catch (error) {
       next(error);
     }
@@ -13,8 +13,8 @@ export const filasController = {
 
   async getById(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const data = await filasService.getFilaById(req.params.id);
-      res.status(200).json({ data });
+      const fila = await filasService.getFilaById(req.params.id, req.tenantId!);
+      res.status(200).json({ data: fila });
     } catch (error) {
       next(error);
     }
@@ -22,12 +22,11 @@ export const filasController = {
 
   async create(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const actor = {
-        id: req.authUser?.sub ?? null,
-        name: req.authUser?.name ?? 'operador',
-      };
-      const data = await filasService.createFila(req.body, actor);
-      res.status(201).json({ data });
+      const created = await filasService.createFila(req.tenantId!, req.body, {
+        id: req.user!.id,
+        name: req.user!.name,
+      });
+      res.status(201).json({ data: created });
     } catch (error) {
       next(error);
     }
@@ -35,12 +34,25 @@ export const filasController = {
 
   async update(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const actor = {
-        id: req.authUser?.sub ?? null,
-        name: req.authUser?.name ?? 'operador',
-      };
-      const data = await filasService.updateFila(req.params.id, req.body, actor);
-      res.status(200).json({ data });
+      const updated = await filasService.updateFila(
+        req.params.id,
+        req.tenantId!,
+        req.body,
+        { id: req.user!.id, name: req.user!.name },
+      );
+      res.status(200).json({ data: updated });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  async remove(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      await filasService.deleteFila(req.params.id, req.tenantId!, {
+        id: req.user!.id,
+        name: req.user!.name,
+      });
+      res.status(200).json({ deleted: true });
     } catch (error) {
       next(error);
     }

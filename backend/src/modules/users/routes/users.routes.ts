@@ -3,15 +3,19 @@ import { authRateLimiter } from '../../../plugins/security.plugin';
 import { validateRequest } from '../../pulse_desk/middlewares/validate.middleware';
 import { usersController } from '../controllers/users.controller';
 import { requireAuth } from '../middlewares/auth.middleware';
-import { loginUserSchema, registerUserSchema } from '../schemas/users.schema';
+import {
+  changePasswordSchema,
+  loginUserSchema,
+  registerTenantSchema,
+} from '../schemas/users.schema';
 
 export const usersRouter = Router();
 
 usersRouter.post(
-  '/register',
+  '/register-tenant',
   authRateLimiter,
-  validateRequest({ body: registerUserSchema }),
-  usersController.register,
+  validateRequest({ body: registerTenantSchema }),
+  usersController.registerTenant,
 );
 
 usersRouter.post(
@@ -22,3 +26,10 @@ usersRouter.post(
 );
 
 usersRouter.get('/me', requireAuth, usersController.me);
+
+usersRouter.patch(
+  '/password',
+  requireAuth,
+  validateRequest({ body: changePasswordSchema }),
+  usersController.changePassword,
+);

@@ -1,12 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  apiClient,
-  DEMO_AUDIT_LOGS,
-  DEMO_CHAMADOS,
-  DEMO_COMENTARIOS,
-  DEMO_FILAS,
-  DEMO_NOTIFICATIONS,
-} from '../services/api';
+import { apiClient } from '../services/api';
 import {
   AuditLogItem,
   Chamado,
@@ -14,11 +7,20 @@ import {
   ChamadoStatus,
   Comentario,
   Fila,
+  FuncionarioOption,
+  FuncionarioWithStats,
   NotificationItem,
+  PerfilWithPermissoes,
+  PermissionAction,
+  PermissionMap,
+  ScreenKey,
   SlaMetrics,
   SlaRiskItem,
+  TableColumnConfig,
+  TableConfigPayload,
+  TableKey,
+  TenantSettings,
 } from '../types';
-import { ALLOWED_TRANSITIONS } from '../utils/formatters';
 
 export interface TicketFilters {
   status: string;
@@ -27,65 +29,53 @@ export interface TicketFilters {
   search: string;
 }
 
-function buildDemoRiskItems(list: Chamado[]): SlaRiskItem[] {
-  return list
-    .filter((c) => c.sla_status === 'em_risco' || c.sla_status === 'estourado')
-    .sort((a, b) => a.sla_remaining_minutes - b.sla_remaining_minutes)
-    .map((c) => ({
-      id: c.id,
-      protocolo: c.protocolo,
-      titulo: c.titulo,
-      fila_id: c.fila_id,
-      fila_nome: c.fila_nome ?? 'Geral',
-      prioridade: c.prioridade,
-      status: c.status,
-      solicitante_nome: c.solicitante_nome,
-      responsavel_nome: c.responsavel_nome,
-      sla_due_at: c.sla_due_at,
-      sla_notified_at: c.sla_notified_at,
-      created_at: c.created_at,
-      sla_status: c.sla_status,
-      sla_remaining_minutes: c.sla_remaining_minutes,
-    }));
+const EMPTY_SLA_METRICS: SlaMetrics = {
+  total_abertos: 0,
+  em_risco: 0,
+  estourados: 0,
+  resolvidos: 0,
+  resolvidos_no_prazo: 0,
+  taxa_cumprimento: 100,
+};
+
+interface UsePulseDeskOptions {
+  enabled: boolean;
+  can: (screen: ScreenKey, action: PermissionAction) => boolean;
+  onSettingsUpdated: (settings: TenantSettings) => void;
+  onTablePrefUpdated: (
+    scope: 'user' | 'tenant',
+    tableKey: TableKey,
+    config: TableConfigPayload | null,
+  ) => void;
 }
 
-function getFilaSlaMinutes(fila: Fila, prioridade: ChamadoPrioridade): number {
-  const map: Record<ChamadoPrioridade, number> = {
-    critica: fila.sla_critica_min,
-    alta: fila.sla_alta_min,
-    media: fila.sla_media_min,
-    baixa: fila.sla_baixa_min,
-  };
-  return map[prioridade];
+function fetchIfAllowed<T>(allowed: boolean, fn: () => Promise<T>, fallback: T): Promise<T> {
+  return allowed ? fn() : Promise.resolve(fallback);
 }
 
-export function usePulseDesk() {
-  const [demoMode, setDemoMode] = useState(false);
-  const [loading, setLoading] = useState(true);
+export function usePulseDesk({
+  enabled,
+  can,
+  onSettingsUpdated,
+  onTablePrefUpdated,
+}: UsePulseDeskOptions) {
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [dispatching, setDispatching] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
-  const [filas, setFilas] = useState<Fila[]>(DEMO_FILAS);
-  const [chamados, setChamados] = useState<Chamado[]>(DEMO_CHAMADOS);
-  const [selectedChamadoId, setSelectedChamadoId] = useState<string | null>(
-    DEMO_CHAMADOS[0].id,
-  );
-  const [comentariosMap, setComentariosMap] =
-    useState<Record<string, Comentario[]>>(DEMO_COMENTARIOS);
-  const [notifications, setNotifications] =
-    useState<NotificationItem[]>(DEMO_NOTIFICATIONS);
-  const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>(DEMO_AUDIT_LOGS);
-  const [slaMetrics, setSlaMetrics] = useState<SlaMetrics>({
-    total_abertos: 4,
-    em_risco: 1,
-    estourados: 1,
-    resolvidos: 1,
-    resolvidos_no_prazo: 1,
-    taxa_cumprimento: 100,
-  });
-  const [slaRisco, setSlaRisco] = useState<SlaRiskItem[]>(() =>
-    buildDemoRiskItems(DEMO_CHAMADOS),
-  );
+  const [filas, setFilas] = useState<Fila[]>([]);
+  const [chamados, setChamados] = useState<Chamado[]>([]);
+  const [selectedChamadoId, setSelectedChamadoId] = useState<string | null>(null);
+  const [comentariosMap, setComentariosMap] = useState<Record<string, Comentario[]>>({});
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>([]);
+  const [slaMetrics, setSlaMetrics] = useState<SlaMetrics>(EMPTY_SLA_METRICS);
+  const [slaRisco, setSlaRisco] = useState<SlaRiskItem[]>([]);
+  const [funcionarios, setFuncionarios] = useState<FuncionarioWithStats[]>([]);
+  const [funcionarioOptions, setFuncionarioOptions] = useState<FuncionarioOption[]>([]);
+  const [perfis, setPerfis] = useState<PerfilWithPermissoes[]>([]);
+
   const [filters, setFilters] = useState<TicketFilters>({
     status: '',
     prioridade: '',
@@ -98,43 +88,90 @@ export function usePulseDesk() {
     window.setTimeout(() => setToast(null), 3200);
   }, []);
 
-  const loadAll = useCallback(async () => {
-    setLoading(true);
-    try {
-      const [filasData, chamadosData, metricsData, riscoData, notifData, logsData] =
-        await Promise.all([
-          apiClient.listFilas(),
-          apiClient.listChamados(),
-          apiClient.getSlaMetrics(),
-          apiClient.listSlaRisco(),
+  const loadAll = useCallback(
+    async (silent = false) => {
+      if (!enabled) return;
+      if (!silent) {
+        setLoading(true);
+        setError(null);
+      }
+
+      try {
+        const [
+          filasData,
+          chamadosData,
+          metricsData,
+          riscoData,
+          notifData,
+          logsData,
+          funcData,
+          funcOpts,
+          perfisData,
+        ] = await Promise.all([
+          fetchIfAllowed(can('filas', 'view'), () => apiClient.listFilas(), []),
+          fetchIfAllowed(can('chamados', 'view'), () => apiClient.listChamados(), []),
+          fetchIfAllowed(can('monitor_sla', 'view'), () => apiClient.getSlaMetrics(), EMPTY_SLA_METRICS),
+          fetchIfAllowed(can('monitor_sla', 'view'), () => apiClient.listSlaRisco(), []),
           apiClient.listNotifications(),
-          apiClient.listAuditLogs(),
+          fetchIfAllowed(can('auditoria', 'view'), () => apiClient.listAuditLogs(), []),
+          fetchIfAllowed(can('funcionarios', 'view'), () => apiClient.listFuncionarios(), []),
+          apiClient.listFuncionarioOptions(),
+          fetchIfAllowed(can('perfis', 'view'), () => apiClient.listPerfis(), []),
         ]);
 
-      setFilas(filasData);
-      setChamados(chamadosData);
-      setSlaMetrics(metricsData);
-      setSlaRisco(riscoData);
-      setNotifications(notifData);
-      setAuditLogs(logsData);
-      setDemoMode(false);
-      if (chamadosData.length > 0 && !selectedChamadoId) {
-        setSelectedChamadoId(chamadosData[0].id);
+        setFilas(filasData);
+        setChamados(chamadosData);
+        setSlaMetrics(metricsData);
+        setSlaRisco(riscoData);
+        setNotifications(notifData);
+        setAuditLogs(logsData);
+        setFuncionarios(funcData);
+        setFuncionarioOptions(funcOpts);
+        setPerfis(perfisData);
+        setError(null);
+      } catch (err) {
+        if (!silent) {
+          setError(err instanceof Error ? err.message : 'Falha ao carregar dados da API.');
+        }
+      } finally {
+        if (!silent) {
+          setLoading(false);
+        }
       }
-    } catch {
-      setDemoMode(true);
-      setSlaRisco(buildDemoRiskItems(DEMO_CHAMADOS));
-    } finally {
-      setLoading(false);
+    },
+    [can, enabled],
+  );
+
+  useEffect(() => {
+    if (!enabled) {
+      setFilas([]);
+      setChamados([]);
+      setSelectedChamadoId(null);
+      setComentariosMap({});
+      setNotifications([]);
+      setAuditLogs([]);
+      setSlaMetrics(EMPTY_SLA_METRICS);
+      setSlaRisco([]);
+      setFuncionarios([]);
+      setFuncionarioOptions([]);
+      setPerfis([]);
+      setError(null);
+      return;
     }
-  }, [selectedChamadoId]);
+    void loadAll(false);
+  }, [enabled, loadAll]);
+
+  // Silent 30s background refresh for live SLA & notifications
+  useEffect(() => {
+    if (!enabled) return;
+    const timer = window.setInterval(() => {
+      void loadAll(true);
+    }, 30_000);
+    return () => window.clearInterval(timer);
+  }, [enabled, loadAll]);
 
   useEffect(() => {
-    void loadAll();
-  }, [loadAll]);
-
-  useEffect(() => {
-    if (demoMode || !selectedChamadoId) return;
+    if (!enabled || !selectedChamadoId || !can('chamados', 'view')) return;
     void apiClient
       .getChamadoDetail(selectedChamadoId)
       .then((res) => {
@@ -144,7 +181,7 @@ export function usePulseDesk() {
         }));
       })
       .catch(() => undefined);
-  }, [demoMode, selectedChamadoId]);
+  }, [can, enabled, selectedChamadoId]);
 
   const filteredChamados = useMemo(() => {
     const q = filters.search.trim().toLowerCase();
@@ -174,21 +211,19 @@ export function usePulseDesk() {
   const handleDispatchAlerts = useCallback(async () => {
     setDispatching(true);
     try {
-      if (demoMode) {
-        showToast('Modo Demo: alerta de SLA disparado para chamados em risco.');
-        return;
-      }
       const res = await apiClient.dispatchSlaAlerts();
       showToast(
         res.dispatched > 0
           ? `${res.dispatched} alerta(s) disparado(s): ${res.protocols.join(', ')}`
           : 'Todos os chamados em risco já foram notificados.',
       );
-      await loadAll();
+      await loadAll(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erro ao disparar alertas.');
     } finally {
       setDispatching(false);
     }
-  }, [demoMode, loadAll, showToast]);
+  }, [loadAll, showToast]);
 
   const handleCreateChamado = useCallback(
     async (payload: {
@@ -199,105 +234,70 @@ export function usePulseDesk() {
       solicitanteNome: string;
       solicitanteEmail: string;
     }) => {
-      if (demoMode) {
-        const fila = filas.find((f) => f.id === payload.filaId) ?? filas[0];
-        const slaMin = getFilaSlaMinutes(fila, payload.prioridade);
-        const nowIso = new Date().toISOString();
-        const ticket: Chamado = {
-          id: crypto.randomUUID(),
-          protocolo: `PD-2026-${Math.floor(1000 + Math.random() * 8999)}`,
-          titulo: payload.titulo,
-          descricao: payload.descricao,
-          fila_id: fila.id,
-          fila_nome: fila.nome,
-          fila_slug: fila.slug,
-          prioridade: payload.prioridade,
-          status: 'aberto',
-          solicitante_nome: payload.solicitanteNome,
-          solicitante_email: payload.solicitanteEmail,
-          responsavel_id: null,
-          responsavel_nome: null,
-          sla_due_at: new Date(Date.now() + slaMin * 60_000).toISOString(),
-          sla_notified_at: null,
-          resolved_at: null,
-          closed_at: null,
-          created_at: nowIso,
-          updated_at: nowIso,
-          sla_status: 'ok',
-          sla_remaining_minutes: slaMin,
-          allowed_next_statuses: ALLOWED_TRANSITIONS.aberto,
-        };
-        setChamados((prev) => [ticket, ...prev]);
-        setSelectedChamadoId(ticket.id);
-        showToast(`Chamado ${ticket.protocolo} aberto.`);
-        return;
-      }
       const created = await apiClient.createChamado(payload);
       setSelectedChamadoId(created.id);
       showToast(`Chamado ${created.protocolo} aberto.`);
-      await loadAll();
+      await loadAll(true);
     },
-    [demoMode, filas, loadAll, showToast],
+    [loadAll, showToast],
+  );
+
+  const handleUpdateChamado = useCallback(
+    async (
+      id: string,
+      payload: {
+        titulo?: string;
+        descricao?: string;
+        filaId?: string;
+        prioridade?: ChamadoPrioridade;
+        solicitanteNome?: string;
+        solicitanteEmail?: string;
+      },
+    ) => {
+      await apiClient.updateChamado(id, payload);
+      showToast('Chamado atualizado.');
+      await loadAll(true);
+    },
+    [loadAll, showToast],
+  );
+
+  const handleDeleteChamado = useCallback(
+    async (id: string) => {
+      await apiClient.deleteChamado(id);
+      if (selectedChamadoId === id) {
+        setSelectedChamadoId(null);
+      }
+      showToast('Chamado removido.');
+      await loadAll(true);
+    },
+    [loadAll, selectedChamadoId, showToast],
   );
 
   const handleTransitionStatus = useCallback(
     async (id: string, nextStatus: ChamadoStatus) => {
-      if (demoMode) {
-        setChamados((prev) =>
-          prev.map((c) =>
-            c.id === id
-              ? { ...c, status: nextStatus, allowed_next_statuses: ALLOWED_TRANSITIONS[nextStatus] }
-              : c,
-          ),
-        );
-        showToast(`Status atualizado para ${nextStatus.replace('_', ' ')}.`);
-        return;
-      }
       await apiClient.updateChamadoStatus(id, nextStatus);
       showToast(`Status atualizado para ${nextStatus.replace('_', ' ')}.`);
-      await loadAll();
+      await loadAll(true);
     },
-    [demoMode, loadAll, showToast],
+    [loadAll, showToast],
   );
 
   const handleAssign = useCallback(
-    async (id: string, responsavelNome: string) => {
-      if (demoMode) {
-        setChamados((prev) =>
-          prev.map((c) => (c.id === id ? { ...c, responsavel_nome: responsavelNome } : c)),
-        );
-        showToast(`Responsável atualizado: ${responsavelNome}.`);
-        return;
-      }
-      await apiClient.assignChamado(id, responsavelNome);
-      showToast(`Responsável atualizado: ${responsavelNome}.`);
-      await loadAll();
+    async (id: string, payload: { responsavelId?: string | null; responsavelNome: string }) => {
+      await apiClient.assignChamado(id, payload);
+      showToast(`Responsável atualizado: ${payload.responsavelNome}.`);
+      await loadAll(true);
     },
-    [demoMode, loadAll, showToast],
+    [loadAll, showToast],
   );
 
   const handleAddComentario = useCallback(
-    async (
-      id: string,
-      payload: { autorNome: string; conteudo: string; interno: boolean },
-    ) => {
-      if (demoMode) {
-        const comment: Comentario = {
-          id: crypto.randomUUID(),
-          chamado_id: id,
-          autor_id: null,
-          autor_nome: payload.autorNome,
-          conteudo: payload.conteudo,
-          interno: payload.interno,
-          created_at: new Date().toISOString(),
-        };
-        setComentariosMap((prev) => ({ ...prev, [id]: [...(prev[id] ?? []), comment] }));
-        return;
-      }
+    async (id: string, payload: { conteudo: string; interno: boolean }) => {
       const created = await apiClient.createComentario(id, payload);
       setComentariosMap((prev) => ({ ...prev, [id]: [...(prev[id] ?? []), created] }));
+      showToast('Atualização publicada na timeline.');
     },
-    [demoMode],
+    [showToast],
   );
 
   const handleCreateFila = useCallback(
@@ -309,70 +309,168 @@ export function usePulseDesk() {
       sla_media_min: number;
       sla_baixa_min: number;
     }) => {
-      if (demoMode) {
-        const nowIso = new Date().toISOString();
-        const fila: Fila = {
-          id: crypto.randomUUID(),
-          nome: payload.nome,
-          slug: payload.nome.toLowerCase().replace(/\s+/g, '-'),
-          descricao: payload.descricao,
-          sla_critica_min: payload.sla_critica_min,
-          sla_alta_min: payload.sla_alta_min,
-          sla_media_min: payload.sla_media_min,
-          sla_baixa_min: payload.sla_baixa_min,
-          ativa: true,
-          chamados_ativos: 0,
-          created_at: nowIso,
-          updated_at: nowIso,
-        };
-        setFilas((prev) => [...prev, fila]);
-        showToast(`Fila "${fila.nome}" criada.`);
-        return;
-      }
       await apiClient.createFila(payload);
       showToast(`Fila "${payload.nome}" criada.`);
-      await loadAll();
+      await loadAll(true);
     },
-    [demoMode, loadAll, showToast],
+    [loadAll, showToast],
   );
 
   const handleUpdateFila = useCallback(
     async (
       id: string,
-      payload: {
+      payload: Partial<{
+        nome: string;
+        descricao: string;
         sla_critica_min: number;
         sla_alta_min: number;
         sla_media_min: number;
         sla_baixa_min: number;
+        ativa: boolean;
+      }>,
+    ) => {
+      await apiClient.updateFila(id, payload);
+      showToast('Fila atualizada.');
+      await loadAll(true);
+    },
+    [loadAll, showToast],
+  );
+
+  const handleDeleteFila = useCallback(
+    async (id: string) => {
+      await apiClient.deleteFila(id);
+      showToast('Fila removida.');
+      await loadAll(true);
+    },
+    [loadAll, showToast],
+  );
+
+  const handleCreateFuncionario = useCallback(
+    async (payload: {
+      name: string;
+      email: string;
+      cargo: string;
+      perfil_id: string;
+      password: string;
+      active: boolean;
+    }) => {
+      await apiClient.createFuncionario(payload);
+      showToast(`Funcionário "${payload.name}" cadastrado.`);
+      await loadAll(true);
+    },
+    [loadAll, showToast],
+  );
+
+  const handleUpdateFuncionario = useCallback(
+    async (
+      id: string,
+      payload: {
+        name?: string;
+        email?: string;
+        cargo?: string;
+        perfil_id?: string;
+        password?: string;
+        active?: boolean;
       },
     ) => {
-      if (demoMode) {
-        setFilas((prev) => prev.map((f) => (f.id === id ? { ...f, ...payload } : f)));
-        showToast('Matriz de SLA atualizada.');
-        return;
-      }
-      await apiClient.updateFila(id, payload);
-      showToast('Matriz de SLA atualizada.');
-      await loadAll();
+      await apiClient.updateFuncionario(id, payload);
+      showToast('Funcionário atualizado.');
+      await loadAll(true);
     },
-    [demoMode, loadAll, showToast],
+    [loadAll, showToast],
   );
 
-  const handleMarkNotificationRead = useCallback(
+  const handleDeleteFuncionario = useCallback(
     async (id: string) => {
-      if (!demoMode) {
-        await apiClient.markNotificationRead(id);
-      }
-      setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, lida: true } : n)));
+      await apiClient.deleteFuncionario(id);
+      showToast('Funcionário removido.');
+      await loadAll(true);
     },
-    [demoMode],
+    [loadAll, showToast],
   );
+
+  const handleCreatePerfil = useCallback(
+    async (payload: { nome: string; descricao: string; permissoes: Partial<PermissionMap> }) => {
+      await apiClient.createPerfil(payload);
+      showToast(`Perfil "${payload.nome}" criado.`);
+      await loadAll(true);
+    },
+    [loadAll, showToast],
+  );
+
+  const handleUpdatePerfil = useCallback(
+    async (
+      id: string,
+      payload: { nome?: string; descricao?: string; permissoes?: Partial<PermissionMap> },
+    ) => {
+      await apiClient.updatePerfil(id, payload);
+      showToast('Perfil atualizado.');
+      await loadAll(true);
+    },
+    [loadAll, showToast],
+  );
+
+  const handleDeletePerfil = useCallback(
+    async (id: string) => {
+      await apiClient.deletePerfil(id);
+      showToast('Perfil removido.');
+      await loadAll(true);
+    },
+    [loadAll, showToast],
+  );
+
+  const handleUpdateTema = useCallback(
+    async (payload: {
+      brand_name?: string;
+      accent_color?: string;
+      theme_mode?: 'dark' | 'light';
+      density?: 'comfortable' | 'compact';
+    }) => {
+      const updated = await apiClient.updateTema(payload);
+      onSettingsUpdated(updated);
+      showToast('Aparência da organização salva.');
+    },
+    [onSettingsUpdated, showToast],
+  );
+
+  const handleSaveTableConfig = useCallback(
+    async (
+      tableKey: TableKey,
+      columns: TableColumnConfig[],
+      scope: 'user' | 'tenant' = 'user',
+    ) => {
+      const res = await apiClient.saveTableConfig(tableKey, { scope, columns });
+      onTablePrefUpdated(res.scope, res.tableKey, res.config);
+      showToast(
+        scope === 'tenant'
+          ? 'Padrão de colunas da empresa salvo.'
+          : 'Preferência de colunas salva.',
+      );
+    },
+    [onTablePrefUpdated, showToast],
+  );
+
+  const handleResetTableConfig = useCallback(
+    async (tableKey: TableKey) => {
+      await apiClient.resetTableConfig(tableKey);
+      onTablePrefUpdated('user', tableKey, null);
+      showToast('Colunas restauradas para o padrão.');
+    },
+    [onTablePrefUpdated, showToast],
+  );
+
+  const handleMarkNotificationRead = useCallback(async (id: string) => {
+    await apiClient.markNotificationRead(id);
+    setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, lida: true } : n)));
+  }, []);
 
   return {
-    demoMode,
     loading,
+    error,
+    clearError: () => setError(null),
     dispatching,
     toast,
+    showToast,
     filas,
     chamados,
     filteredChamados,
@@ -382,6 +480,9 @@ export function usePulseDesk() {
     auditLogs,
     slaMetrics,
     slaRisco,
+    funcionarios,
+    funcionarioOptions,
+    perfis,
     filters,
     unreadCount,
     setFilters,
@@ -389,11 +490,23 @@ export function usePulseDesk() {
     loadAll,
     handleDispatchAlerts,
     handleCreateChamado,
+    handleUpdateChamado,
+    handleDeleteChamado,
     handleTransitionStatus,
     handleAssign,
     handleAddComentario,
     handleCreateFila,
     handleUpdateFila,
+    handleDeleteFila,
+    handleCreateFuncionario,
+    handleUpdateFuncionario,
+    handleDeleteFuncionario,
+    handleCreatePerfil,
+    handleUpdatePerfil,
+    handleDeletePerfil,
+    handleUpdateTema,
+    handleSaveTableConfig,
+    handleResetTableConfig,
     handleMarkNotificationRead,
   };
 }

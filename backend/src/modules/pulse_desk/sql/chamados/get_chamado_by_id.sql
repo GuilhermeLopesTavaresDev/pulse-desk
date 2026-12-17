@@ -1,5 +1,6 @@
 SELECT
   c.id,
+  c.tenant_id,
   c.protocolo,
   c.titulo,
   c.descricao,
@@ -19,6 +20,7 @@ SELECT
   c.created_at,
   c.updated_at
 FROM chamados c
-INNER JOIN filas f ON f.id = c.fila_id
+INNER JOIN filas f ON f.id = c.fila_id AND f.tenant_id = c.tenant_id
 WHERE c.id = $1
+  AND c.tenant_id = $2
 LIMIT 1;

@@ -4,12 +4,21 @@ import { AuditLogRecord, logsRepository } from '../repositories/logs.repository'
 import { ListAuditLogsQuery } from '../schemas/logs.schema';
 
 export const logsService = {
-  async listAuditLogs(queryParams: ListAuditLogsQuery): Promise<AuditLogRecord[]> {
-    return logsRepository.list(queryParams);
+  async listAuditLogs(
+    tenantId: string,
+    queryParams: ListAuditLogsQuery,
+  ): Promise<AuditLogRecord[]> {
+    return logsRepository.list({
+      tenantId,
+      entity: queryParams.entity,
+      action: queryParams.action,
+      limit: queryParams.limit,
+    });
   },
 
   async recordEvent(
     params: {
+      tenantId: string;
       actorId?: string | null;
       actorName: string;
       entity: string;
@@ -24,6 +33,7 @@ export const logsService = {
       logger.info(
         {
           auditId: record.id,
+          tenantId: params.tenantId,
           entity: params.entity,
           entityId: params.entityId,
           action: params.action,

@@ -17,7 +17,7 @@ export interface SlaRiskItem extends SlaRiskChamadoRecord {
 }
 
 export const monitorSlaService = {
-  async getMetrics(): Promise<{
+  async getMetrics(tenantId: string): Promise<{
     total_abertos: number;
     em_risco: number;
     estourados: number;
@@ -25,7 +25,7 @@ export const monitorSlaService = {
     resolvidos_no_prazo: number;
     taxa_cumprimento: number;
   }> {
-    const metrics = await monitorSlaRepository.getMetrics();
+    const metrics = await monitorSlaRepository.getMetrics(tenantId);
     const taxaCumprimento =
       metrics.resolvidos > 0
         ? Math.round((metrics.resolvidos_no_prazo / metrics.resolvidos) * 1000) / 10
@@ -37,8 +37,12 @@ export const monitorSlaService = {
     };
   },
 
-  async listChamadosEmRisco(queryParams: ListSlaRiskQuery): Promise<SlaRiskItem[]> {
+  async listChamadosEmRisco(
+    tenantId: string,
+    queryParams: ListSlaRiskQuery,
+  ): Promise<SlaRiskItem[]> {
     const rows = await monitorSlaRepository.listRisco({
+      tenantId,
       filaId: queryParams.filaId,
       limit: queryParams.limit,
     });
@@ -56,10 +60,11 @@ export const monitorSlaService = {
   },
 
   async dispatchAlerts(
+    tenantId: string,
     body: DispatchSlaAlertsBody,
     actor: { id?: string | null; name: string },
   ): Promise<{ dispatched: number; protocols: string[] }> {
-    const atRisk = await this.listChamadosEmRisco({
+    const atRisk = await this.listChamadosEmRisco(tenantId, {
       filaId: body.filaId,
       limit: 50,
     });
@@ -82,6 +87,7 @@ export const monitorSlaService = {
       });
 
       await notificationDispatcher.dispatch({
+        tenantId,
         chamadoId: item.id,
         tipo: item.sla_status === 'estourado' ? 'sla_estourado' : 'sla_risco',
         titulo: content.titulo,
@@ -95,8 +101,9 @@ export const monitorSlaService = {
         },
       });
 
-      await monitorSlaRepository.markNotified(item.id);
+      await monitorSlaRepository.markNotified(item.id, tenantId);
       await logsService.recordEvent({
+        tenantId,
         actorId: actor.id ?? null,
         actorName: actor.name,
         entity: 'chamado',

@@ -1,9 +1,6 @@
 UPDATE chamados
-SET
-  sla_notified_at = NOW(),
-  updated_at = NOW()
+SET sla_notified_at = NOW(),
+    updated_at = NOW()
 WHERE id = $1
-RETURNING
-  id,
-  protocolo,
-  sla_notified_at;
+  AND tenant_id = $2
+RETURNING id, sla_notified_at;

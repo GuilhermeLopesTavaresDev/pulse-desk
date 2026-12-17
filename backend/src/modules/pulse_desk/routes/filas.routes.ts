@@ -1,5 +1,8 @@
 import { Router } from 'express';
-import { optionalAuth } from '../../users/middlewares/auth.middleware';
+import {
+  requireAuth,
+  requirePermission,
+} from '../../users/middlewares/auth.middleware';
 import { filasController } from '../controllers/filas.controller';
 import {
   validateCreateFila,
@@ -9,9 +12,30 @@ import {
 
 export const filasRouter = Router();
 
-filasRouter.use(optionalAuth);
+filasRouter.use(requireAuth);
 
-filasRouter.get('/', filasController.list);
-filasRouter.get('/:id', validateFilaId, filasController.getById);
-filasRouter.post('/', validateCreateFila, filasController.create);
-filasRouter.put('/:id', validateUpdateFila, filasController.update);
+filasRouter.get('/', requirePermission('filas', 'view'), filasController.list);
+filasRouter.get(
+  '/:id',
+  requirePermission('filas', 'view'),
+  validateFilaId,
+  filasController.getById,
+);
+filasRouter.post(
+  '/',
+  requirePermission('filas', 'create'),
+  validateCreateFila,
+  filasController.create,
+);
+filasRouter.put(
+  '/:id',
+  requirePermission('filas', 'edit'),
+  validateUpdateFila,
+  filasController.update,
+);
+filasRouter.delete(
+  '/:id',
+  requirePermission('filas', 'delete'),
+  validateFilaId,
+  filasController.remove,
+);

@@ -4,6 +4,7 @@ import { loadSql } from '../utils/sql-loader.util';
 
 export interface FilaRecord {
   id: string;
+  tenant_id: string;
   nome: string;
   slug: string;
   descricao: string;
@@ -18,19 +19,24 @@ export interface FilaRecord {
 }
 
 export const filasRepository = {
-  async list(): Promise<FilaRecord[]> {
+  async list(tenantId: string): Promise<FilaRecord[]> {
     const sql = loadSql('pulse_desk/sql/filas/list_filas.sql');
-    const result = await query<FilaRecord>(sql);
+    const result = await query<FilaRecord>(sql, [tenantId]);
     return result.rows;
   },
 
-  async findById(id: string, client?: PoolClient): Promise<FilaRecord | null> {
+  async findById(
+    id: string,
+    tenantId: string,
+    client?: PoolClient,
+  ): Promise<FilaRecord | null> {
     const sql = loadSql('pulse_desk/sql/filas/get_fila_by_id.sql');
-    const result = await query<FilaRecord>(sql, [id], client);
+    const result = await query<FilaRecord>(sql, [id, tenantId], client);
     return result.rows[0] ?? null;
   },
 
   async create(params: {
+    tenantId: string;
     nome: string;
     slug: string;
     descricao: string;
@@ -42,6 +48,7 @@ export const filasRepository = {
   }): Promise<FilaRecord> {
     const sql = loadSql('pulse_desk/sql/filas/create_fila.sql');
     const result = await query<FilaRecord>(sql, [
+      params.tenantId,
       params.nome,
       params.slug,
       params.descricao,
@@ -56,6 +63,7 @@ export const filasRepository = {
 
   async update(
     id: string,
+    tenantId: string,
     params: {
       nome?: string;
       descricao?: string;
@@ -69,6 +77,7 @@ export const filasRepository = {
     const sql = loadSql('pulse_desk/sql/filas/update_fila.sql');
     const result = await query<FilaRecord>(sql, [
       id,
+      tenantId,
       params.nome ?? null,
       params.descricao ?? null,
       params.sla_critica_min ?? null,
@@ -78,5 +87,17 @@ export const filasRepository = {
       params.ativa ?? null,
     ]);
     return result.rows[0] ?? null;
+  },
+
+  async countChamados(filaId: string, tenantId: string): Promise<number> {
+    const sql = loadSql('pulse_desk/sql/filas/count_chamados_by_fila.sql');
+    const result = await query<{ total: number }>(sql, [filaId, tenantId]);
+    return result.rows[0]?.total ?? 0;
+  },
+
+  async remove(id: string, tenantId: string): Promise<boolean> {
+    const sql = loadSql('pulse_desk/sql/filas/delete_fila.sql');
+    const result = await query(sql, [id, tenantId]);
+    return (result.rowCount ?? 0) > 0;
   },
 };

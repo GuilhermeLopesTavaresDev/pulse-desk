@@ -1,303 +1,281 @@
 import {
   AuditLogItem,
+  AuthSessionResponse,
   Chamado,
   ChamadoPrioridade,
   ChamadoStatus,
   Comentario,
   Fila,
+  FuncionarioOption,
+  FuncionarioWithStats,
+  KpiGlobalData,
+  KpiPessoalData,
+  KpiRange,
   NotificationItem,
+  PerfilWithPermissoes,
+  PermissionMap,
   SlaMetrics,
   SlaRiskItem,
+  TableColumnConfig,
+  TableConfigPayload,
+  TableKey,
+  TenantSelectionResponse,
+  TenantSettings,
+  UserTablePreferencesMap,
 } from '../types';
 
 const API_BASE = (import.meta.env.VITE_API_URL as string | undefined) || '/api';
+const TOKEN_KEY = 'pulsedesk_token';
 
-const now = Date.now();
-const mins = (m: number) => new Date(now + m * 60_000).toISOString();
+let unauthorizedHandler: (() => void) | null = null;
 
-export const DEMO_FILAS: Fila[] = [
-  {
-    id: '22222222-2222-4222-8222-222222222201',
-    nome: 'Infraestrutura',
-    slug: 'infraestrutura',
-    descricao: 'Incidentes de cloud, bancos de dados, VPN, DNS e disponibilidade de clusters.',
-    sla_critica_min: 30,
-    sla_alta_min: 120,
-    sla_media_min: 480,
-    sla_baixa_min: 1440,
-    ativa: true,
-    chamados_ativos: 1,
-    created_at: mins(-10000),
-    updated_at: mins(-10000),
-  },
-  {
-    id: '22222222-2222-4222-8222-222222222202',
-    nome: 'Financeiro',
-    slug: 'financeiro',
-    descricao: 'Faturamento, notas fiscais, divergências de cobrança e conciliação bancária.',
-    sla_critica_min: 60,
-    sla_alta_min: 240,
-    sla_media_min: 720,
-    sla_baixa_min: 2880,
-    ativa: true,
-    chamados_ativos: 1,
-    created_at: mins(-10000),
-    updated_at: mins(-10000),
-  },
-  {
-    id: '22222222-2222-4222-8222-222222222203',
-    nome: 'Produto',
-    slug: 'produto',
-    descricao: 'Bugs de interface, integrações API, webhooks e dúvidas funcionais da plataforma.',
-    sla_critica_min: 45,
-    sla_alta_min: 180,
-    sla_media_min: 600,
-    sla_baixa_min: 2160,
-    ativa: true,
-    chamados_ativos: 2,
-    created_at: mins(-10000),
-    updated_at: mins(-10000),
-  },
-];
+export function getStoredToken(): string | null {
+  return localStorage.getItem(TOKEN_KEY);
+}
 
-export const DEMO_CHAMADOS: Chamado[] = [
-  {
-    id: '33333333-3333-4333-8333-333333333301',
-    protocolo: 'PD-2026-0001',
-    titulo: 'Latência elevada no gateway de pagamentos us-east-1',
-    descricao:
-      'Tempo médio de resposta subiu de 180ms para 4.2s após deploy de rotina. Clientes reportam timeout no checkout.',
-    fila_id: DEMO_FILAS[0].id,
-    fila_nome: 'Infraestrutura',
-    fila_slug: 'infraestrutura',
-    prioridade: 'critica',
-    status: 'em_andamento',
-    solicitante_nome: 'Mariana Silva',
-    solicitante_email: 'mariana.silva@clientecorp.com',
-    responsavel_id: null,
-    responsavel_nome: 'Bruno Mendes',
-    sla_due_at: mins(-18),
-    sla_notified_at: mins(-15),
-    resolved_at: null,
-    closed_at: null,
-    created_at: mins(-48),
-    updated_at: mins(-15),
-    sla_status: 'estourado',
-    sla_remaining_minutes: -18,
-    allowed_next_statuses: ['aguardando_cliente', 'resolvido', 'fechado'],
-  },
-  {
-    id: '33333333-3333-4333-8333-333333333302',
-    protocolo: 'PD-2026-0002',
-    titulo: 'Webhook de faturas retornando HTTP 502 intermitente',
-    descricao:
-      'Eventos invoice.paid estão falhando na primeira entrega e exigindo retry manual no ERP do cliente.',
-    fila_id: DEMO_FILAS[2].id,
-    fila_nome: 'Produto',
-    fila_slug: 'produto',
-    prioridade: 'alta',
-    status: 'aberto',
-    solicitante_nome: 'Rafael Oliveira',
-    solicitante_email: 'rafael@fintechplus.io',
-    responsavel_id: null,
-    responsavel_nome: null,
-    sla_due_at: mins(22),
-    sla_notified_at: null,
-    resolved_at: null,
-    closed_at: null,
-    created_at: mins(-158),
-    updated_at: mins(-158),
-    sla_status: 'em_risco',
-    sla_remaining_minutes: 22,
-    allowed_next_statuses: ['em_andamento', 'aguardando_cliente', 'resolvido', 'fechado'],
-  },
-  {
-    id: '33333333-3333-4333-8333-333333333303',
-    protocolo: 'PD-2026-0003',
-    titulo: 'Divergência de alíquota ISS na emissão de NFS-e lote março',
-    descricao: 'Notas emitidas para município de São Paulo saíram com código de serviço antigo.',
-    fila_id: DEMO_FILAS[1].id,
-    fila_nome: 'Financeiro',
-    fila_slug: 'financeiro',
-    prioridade: 'alta',
-    status: 'aguardando_cliente',
-    solicitante_nome: 'Fernanda Lima',
-    solicitante_email: 'fernanda@grupovale.com.br',
-    responsavel_id: null,
-    responsavel_nome: 'Carla Nogueira',
-    sla_due_at: mins(145),
-    sla_notified_at: null,
-    resolved_at: null,
-    closed_at: null,
-    created_at: mins(-95),
-    updated_at: mins(-50),
-    sla_status: 'ok',
-    sla_remaining_minutes: 145,
-    allowed_next_statuses: ['em_andamento', 'resolvido', 'fechado'],
-  },
-  {
-    id: '33333333-3333-4333-8333-333333333304',
-    protocolo: 'PD-2026-0004',
-    titulo: 'Exportação CSV de relatório gerencial truncando acentos',
-    descricao:
-      'Ao abrir no Excel Windows, colunas com UTF-8 sem BOM aparecem com caracteres quebrados.',
-    fila_id: DEMO_FILAS[2].id,
-    fila_nome: 'Produto',
-    fila_slug: 'produto',
-    prioridade: 'media',
-    status: 'aberto',
-    solicitante_nome: 'Lucas Prado',
-    solicitante_email: 'lucas.prado@orbitlog.com',
-    responsavel_id: null,
-    responsavel_nome: 'Carla Nogueira',
-    sla_due_at: mins(410),
-    sla_notified_at: null,
-    resolved_at: null,
-    closed_at: null,
-    created_at: mins(-190),
-    updated_at: mins(-190),
-    sla_status: 'ok',
-    sla_remaining_minutes: 410,
-    allowed_next_statuses: ['em_andamento', 'aguardando_cliente', 'resolvido', 'fechado'],
-  },
-  {
-    id: '33333333-3333-4333-8333-333333333305',
-    protocolo: 'PD-2026-0005',
-    titulo: 'Renovação automática de certificado TLS do domínio api.cliente.io',
-    descricao: 'Certificado validado e propagado no load balancer sem indisponibilidade.',
-    fila_id: DEMO_FILAS[0].id,
-    fila_nome: 'Infraestrutura',
-    fila_slug: 'infraestrutura',
-    prioridade: 'baixa',
-    status: 'resolvido',
-    solicitante_nome: 'Thiago Rocha',
-    solicitante_email: 'thiago@cliente.io',
-    responsavel_id: null,
-    responsavel_nome: 'Bruno Mendes',
-    sla_due_at: mins(800),
-    sla_notified_at: null,
-    resolved_at: mins(-40),
-    closed_at: null,
-    created_at: mins(-640),
-    updated_at: mins(-40),
-    sla_status: 'ok',
-    sla_remaining_minutes: 800,
-    allowed_next_statuses: ['em_andamento', 'fechado'],
-  },
-];
+export function setStoredToken(token: string): void {
+  localStorage.setItem(TOKEN_KEY, token);
+}
 
-export const DEMO_COMENTARIOS: Record<string, Comentario[]> = {
-  [DEMO_CHAMADOS[0].id]: [
-    {
-      id: '44444444-4444-4444-8444-444444444401',
-      chamado_id: DEMO_CHAMADOS[0].id,
-      autor_id: null,
-      autor_nome: 'Bruno Mendes',
-      conteudo:
-        'Identificamos saturação no pool de conexões do read-replica. Escalando instâncias e drenando tráfego.',
-      interno: false,
-      created_at: mins(-25),
-    },
-    {
-      id: '44444444-4444-4444-8444-444444444402',
-      chamado_id: DEMO_CHAMADOS[0].id,
-      autor_id: null,
-      autor_nome: 'Ana Costa',
-      conteudo: 'Nota interna: acionar plantão DBA caso p99 não normalize em 10 minutos.',
-      interno: true,
-      created_at: mins(-12),
-    },
-  ],
-};
+export function clearStoredToken(): void {
+  localStorage.removeItem(TOKEN_KEY);
+}
 
-export const DEMO_NOTIFICATIONS: NotificationItem[] = [
-  {
-    id: '55555555-5555-4555-8555-555555555501',
-    chamado_id: DEMO_CHAMADOS[0].id,
-    tipo: 'sla_estourado',
-    titulo: 'SLA Estourado: PD-2026-0001 (Infraestrutura)',
-    mensagem:
-      'O chamado crítico PD-2026-0001 excedeu o prazo de SLA em 18 minutos. Responsável: Bruno Mendes.',
-    canal: 'in_app',
-    lida: false,
-    created_at: mins(-15),
-  },
-  {
-    id: '55555555-5555-4555-8555-555555555502',
-    chamado_id: DEMO_CHAMADOS[1].id,
-    tipo: 'sla_risco',
-    titulo: 'SLA em Risco: PD-2026-0002 (Produto)',
-    mensagem:
-      'Restam 22 minutos para o vencimento do SLA do chamado PD-2026-0002. Sem responsável atribuído.',
-    canal: 'in_app',
-    lida: false,
-    created_at: mins(-8),
-  },
-  {
-    id: '55555555-5555-4555-8555-555555555503',
-    chamado_id: DEMO_CHAMADOS[4].id,
-    tipo: 'status_alterado',
-    titulo: 'Chamado PD-2026-0005 resolvido',
-    mensagem: 'Bruno Mendes alterou o status do chamado PD-2026-0005 para resolvido dentro do SLA.',
-    canal: 'in_app',
-    lida: true,
-    created_at: mins(-40),
-  },
-];
+export function setUnauthorizedHandler(handler: (() => void) | null): void {
+  unauthorizedHandler = handler;
+}
 
-export const DEMO_AUDIT_LOGS: AuditLogItem[] = [
-  {
-    id: '66666666-6666-4666-8666-666666666603',
-    actor_id: null,
-    actor_name: 'monitor_sla',
-    entity: 'chamado',
-    entity_id: DEMO_CHAMADOS[0].id,
-    action: 'sla_alert_dispatched',
-    metadata: { protocolo: 'PD-2026-0001', riskStatus: 'estourado', canal: 'in_app' },
-    created_at: mins(-15),
-  },
-  {
-    id: '66666666-6666-4666-8666-666666666602',
-    actor_id: null,
-    actor_name: 'Bruno Mendes',
-    entity: 'chamado',
-    entity_id: DEMO_CHAMADOS[0].id,
-    action: 'status_changed',
-    metadata: { protocolo: 'PD-2026-0001', from: 'aberto', to: 'em_andamento' },
-    created_at: mins(-35),
-  },
-  {
-    id: '66666666-6666-4666-8666-666666666601',
-    actor_id: null,
-    actor_name: 'Ana Costa',
-    entity: 'chamado',
-    entity_id: DEMO_CHAMADOS[0].id,
-    action: 'created',
-    metadata: { protocolo: 'PD-2026-0001', prioridade: 'critica', fila: 'Infraestrutura' },
-    created_at: mins(-48),
-  },
-];
+interface ErrorBody {
+  message?: string;
+  issues?: Array<{ path?: string; message?: string }>;
+}
 
-async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${API_BASE}${path}`, {
-    headers: {
-      'Content-Type': 'application/json',
-      ...(init?.headers ?? {}),
-    },
-    ...init,
-  });
+function extractErrorMessage(body: ErrorBody, status: number): string {
+  if (Array.isArray(body.issues) && body.issues.length > 0) {
+    const first = body.issues[0];
+    return first.path ? `${first.path}: ${first.message}` : (first.message ?? `Erro HTTP ${status}`);
+  }
+  return body.message || `Erro HTTP ${status}`;
+}
+
+async function requestJson<T>(
+  path: string,
+  init?: RequestInit,
+  options?: { skipAuthRedirect?: boolean },
+): Promise<T> {
+  const token = getStoredToken();
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...(init?.headers as Record<string, string> | undefined),
+  };
+
+  const response = await fetch(`${API_BASE}${path}`, { ...init, headers });
 
   if (!response.ok) {
-    const body = await response.json().catch(() => ({}));
-    const message =
-      (body as { message?: string }).message || `Erro HTTP ${response.status}`;
-    throw new Error(message);
+    if (response.status === 401 && !options?.skipAuthRedirect) {
+      clearStoredToken();
+      unauthorizedHandler?.();
+    }
+    const body = (await response.json().catch(() => ({}))) as ErrorBody;
+    throw new Error(extractErrorMessage(body, response.status));
   }
 
   return response.json() as Promise<T>;
 }
 
 export const apiClient = {
+  // Auth
+  async registerTenant(payload: {
+    empresaNome: string;
+    empresaSlug?: string;
+    adminNome: string;
+    cargo?: string;
+    email: string;
+    password: string;
+  }): Promise<AuthSessionResponse> {
+    return requestJson<AuthSessionResponse>(
+      '/auth/register-tenant',
+      { method: 'POST', body: JSON.stringify(payload) },
+      { skipAuthRedirect: true },
+    );
+  },
+
+  async login(payload: {
+    email: string;
+    password: string;
+    tenantSlug?: string;
+  }): Promise<AuthSessionResponse | TenantSelectionResponse> {
+    return requestJson<AuthSessionResponse | TenantSelectionResponse>(
+      '/auth/login',
+      { method: 'POST', body: JSON.stringify(payload) },
+      { skipAuthRedirect: true },
+    );
+  },
+
+  async me(): Promise<Omit<AuthSessionResponse, 'token'>> {
+    return requestJson<Omit<AuthSessionResponse, 'token'>>('/auth/me');
+  },
+
+  async changePassword(payload: {
+    currentPassword: string;
+    newPassword: string;
+  }): Promise<{ updated: boolean }> {
+    return requestJson<{ updated: boolean }>('/auth/password', {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  // Perfis
+  async listPerfis(): Promise<PerfilWithPermissoes[]> {
+    const res = await requestJson<{ data: PerfilWithPermissoes[] }>('/perfis');
+    return res.data;
+  },
+
+  async createPerfil(payload: {
+    nome: string;
+    descricao: string;
+    permissoes: Partial<PermissionMap>;
+  }): Promise<PerfilWithPermissoes> {
+    const res = await requestJson<{ data: PerfilWithPermissoes }>('/perfis', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    return res.data;
+  },
+
+  async updatePerfil(
+    id: string,
+    payload: {
+      nome?: string;
+      descricao?: string;
+      permissoes?: Partial<PermissionMap>;
+    },
+  ): Promise<PerfilWithPermissoes> {
+    const res = await requestJson<{ data: PerfilWithPermissoes }>(`/perfis/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+    return res.data;
+  },
+
+  async deletePerfil(id: string): Promise<void> {
+    await requestJson<{ deleted: boolean }>(`/perfis/${id}`, { method: 'DELETE' });
+  },
+
+  // Funcionários
+  async listFuncionarios(): Promise<FuncionarioWithStats[]> {
+    const res = await requestJson<{ data: FuncionarioWithStats[] }>('/funcionarios');
+    return res.data;
+  },
+
+  async listFuncionarioOptions(): Promise<FuncionarioOption[]> {
+    const res = await requestJson<{ data: FuncionarioOption[] }>('/funcionarios/options');
+    return res.data;
+  },
+
+  async createFuncionario(payload: {
+    name: string;
+    email: string;
+    cargo: string;
+    perfil_id: string;
+    password: string;
+    active?: boolean;
+  }): Promise<FuncionarioWithStats> {
+    const res = await requestJson<{ data: FuncionarioWithStats }>('/funcionarios', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    return res.data;
+  },
+
+  async updateFuncionario(
+    id: string,
+    payload: {
+      name?: string;
+      email?: string;
+      cargo?: string;
+      perfil_id?: string;
+      password?: string;
+      active?: boolean;
+    },
+  ): Promise<FuncionarioWithStats> {
+    const res = await requestJson<{ data: FuncionarioWithStats }>(`/funcionarios/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+    return res.data;
+  },
+
+  async deleteFuncionario(id: string): Promise<void> {
+    await requestJson<{ deleted: boolean }>(`/funcionarios/${id}`, { method: 'DELETE' });
+  },
+
+  // KPIs
+  async getKpiPessoal(range: KpiRange): Promise<KpiPessoalData> {
+    const res = await requestJson<{ data: KpiPessoalData }>(`/kpis/pessoal?range=${range}`);
+    return res.data;
+  },
+
+  async getKpiGlobal(range: KpiRange): Promise<KpiGlobalData> {
+    const res = await requestJson<{ data: KpiGlobalData }>(`/kpis/global?range=${range}`);
+    return res.data;
+  },
+
+  // Configurações
+  async getConfiguracoes(): Promise<{
+    tenantSettings: TenantSettings;
+    userTablePreferences: UserTablePreferencesMap;
+  }> {
+    const res = await requestJson<{
+      data: {
+        tenantSettings: TenantSettings;
+        userTablePreferences: UserTablePreferencesMap;
+      };
+    }>('/configuracoes');
+    return res.data;
+  },
+
+  async updateTema(payload: {
+    brand_name?: string;
+    accent_color?: string;
+    theme_mode?: 'dark' | 'light';
+    density?: 'comfortable' | 'compact';
+  }): Promise<TenantSettings> {
+    const res = await requestJson<{ data: TenantSettings }>('/configuracoes/tema', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+    return res.data;
+  },
+
+  async saveTableConfig(
+    tableKey: TableKey,
+    payload: {
+      scope: 'user' | 'tenant';
+      columns: TableColumnConfig[];
+      density?: 'comfortable' | 'compact';
+    },
+  ): Promise<{ scope: 'user' | 'tenant'; tableKey: TableKey; config: TableConfigPayload }> {
+    const res = await requestJson<{
+      data: { scope: 'user' | 'tenant'; tableKey: TableKey; config: TableConfigPayload };
+    }>(`/configuracoes/tabelas/${tableKey}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+    return res.data;
+  },
+
+  async resetTableConfig(tableKey: TableKey): Promise<{ reset: boolean; tableKey: TableKey }> {
+    const res = await requestJson<{ data: { reset: boolean; tableKey: TableKey } }>(
+      `/configuracoes/tabelas/${tableKey}`,
+      { method: 'DELETE' },
+    );
+    return res.data;
+  },
+
+  // Filas
   async listFilas(): Promise<Fila[]> {
     const res = await requestJson<{ data: Fila[] }>('/filas');
     return res.data;
@@ -337,6 +315,11 @@ export const apiClient = {
     return res.data;
   },
 
+  async deleteFila(id: string): Promise<void> {
+    await requestJson<{ deleted: boolean }>(`/filas/${id}`, { method: 'DELETE' });
+  },
+
+  // Chamados
   async listChamados(filters?: {
     status?: string;
     prioridade?: string;
@@ -348,7 +331,7 @@ export const apiClient = {
     if (filters?.prioridade) params.set('prioridade', filters.prioridade);
     if (filters?.filaId) params.set('filaId', filters.filaId);
     if (filters?.search) params.set('search', filters.search);
-    params.set('limit', '50');
+    params.set('limit', '100');
     const queryStr = params.toString();
     const res = await requestJson<{ data: Chamado[] }>(
       `/chamados${queryStr ? `?${queryStr}` : ''}`,
@@ -357,8 +340,10 @@ export const apiClient = {
   },
 
   async getChamadoDetail(id: string): Promise<{ chamado: Chamado; comentarios: Comentario[] }> {
-    const res = await requestJson<{ data: Chamado; comentarios: Comentario[] }>(`/chamados/${id}`);
-    return { chamado: res.data, comentarios: res.comentarios };
+    const res = await requestJson<{
+      data: { chamado: Chamado; comentarios: Comentario[] };
+    }>(`/chamados/${id}`);
+    return res.data;
   },
 
   async createChamado(payload: {
@@ -368,13 +353,36 @@ export const apiClient = {
     prioridade: ChamadoPrioridade;
     solicitanteNome: string;
     solicitanteEmail: string;
-    responsavelNome?: string;
+    responsavelId?: string | null;
+    responsavelNome?: string | null;
   }): Promise<Chamado> {
     const res = await requestJson<{ data: Chamado }>('/chamados', {
       method: 'POST',
       body: JSON.stringify(payload),
     });
     return res.data;
+  },
+
+  async updateChamado(
+    id: string,
+    payload: {
+      titulo?: string;
+      descricao?: string;
+      filaId?: string;
+      prioridade?: ChamadoPrioridade;
+      solicitanteNome?: string;
+      solicitanteEmail?: string;
+    },
+  ): Promise<Chamado> {
+    const res = await requestJson<{ data: Chamado }>(`/chamados/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+    return res.data;
+  },
+
+  async deleteChamado(id: string): Promise<void> {
+    await requestJson<{ deleted: boolean }>(`/chamados/${id}`, { method: 'DELETE' });
   },
 
   async updateChamadoStatus(
@@ -389,17 +397,20 @@ export const apiClient = {
     return res.data;
   },
 
-  async assignChamado(id: string, responsavelNome: string): Promise<Chamado> {
+  async assignChamado(
+    id: string,
+    payload: { responsavelId?: string | null; responsavelNome: string },
+  ): Promise<Chamado> {
     const res = await requestJson<{ data: Chamado }>(`/chamados/${id}/assign`, {
       method: 'PATCH',
-      body: JSON.stringify({ responsavelNome }),
+      body: JSON.stringify(payload),
     });
     return res.data;
   },
 
   async createComentario(
     id: string,
-    payload: { autorNome: string; conteudo: string; interno: boolean },
+    payload: { autorNome?: string; conteudo: string; interno: boolean },
   ): Promise<Comentario> {
     const res = await requestJson<{ data: Comentario }>(`/chamados/${id}/comentarios`, {
       method: 'POST',
@@ -408,6 +419,7 @@ export const apiClient = {
     return res.data;
   },
 
+  // Monitor SLA
   async getSlaMetrics(): Promise<SlaMetrics> {
     const res = await requestJson<{ data: SlaMetrics }>('/monitor-sla/metrics');
     return res.data;
@@ -421,14 +433,12 @@ export const apiClient = {
   async dispatchSlaAlerts(): Promise<{ dispatched: number; protocols: string[] }> {
     const res = await requestJson<{ data: { dispatched: number; protocols: string[] } }>(
       '/monitor-sla/dispatch-alerts',
-      {
-        method: 'POST',
-        body: JSON.stringify({}),
-      },
+      { method: 'POST', body: JSON.stringify({}) },
     );
     return res.data;
   },
 
+  // Notifications & Audit
   async listNotifications(): Promise<NotificationItem[]> {
     const res = await requestJson<{ data: NotificationItem[] }>('/notifications');
     return res.data;

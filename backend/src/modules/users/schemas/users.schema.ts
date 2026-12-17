@@ -1,16 +1,37 @@
 import { z } from 'zod';
 
-export const registerUserSchema = z.object({
-  name: z.string().trim().min(2, 'Nome deve ter pelo menos 2 caracteres').max(120),
-  email: z.string().trim().email('E-mail inválido').max(160),
-  password: z.string().min(6, 'Senha deve ter pelo menos 6 caracteres').max(128),
-  role: z.enum(['admin', 'agent', 'viewer']).optional().default('agent'),
+export const registerTenantSchema = z.object({
+  empresaNome: z.string().trim().min(2).max(120),
+  empresaSlug: z
+    .string()
+    .trim()
+    .min(2)
+    .max(100)
+    .regex(/^[a-z0-9-]+$/, 'Slug deve conter apenas letras minúsculas, números e hífens.')
+    .optional(),
+  adminNome: z.string().trim().min(2).max(120),
+  email: z.string().trim().email().max(160),
+  password: z.string().min(6).max(128),
+  cargo: z.string().trim().min(2).max(100).optional().default('Administrador'),
 });
 
 export const loginUserSchema = z.object({
-  email: z.string().trim().email('E-mail inválido'),
-  password: z.string().min(1, 'Senha é obrigatória'),
+  email: z.string().trim().email().max(160),
+  password: z.string().min(6).max(128),
+  tenantSlug: z
+    .string()
+    .trim()
+    .min(2)
+    .max(100)
+    .regex(/^[a-z0-9-]+$/)
+    .optional(),
 });
 
-export type RegisterUserInput = z.infer<typeof registerUserSchema>;
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(6).max(128),
+  newPassword: z.string().min(6).max(128),
+});
+
+export type RegisterTenantInput = z.infer<typeof registerTenantSchema>;
 export type LoginUserInput = z.infer<typeof loginUserSchema>;
+export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;

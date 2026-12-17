@@ -1,11 +1,13 @@
 UPDATE chamados
 SET
-  responsavel_id = $2,
-  responsavel_nome = $3,
+  responsavel_id = $3,
+  responsavel_nome = $4,
   updated_at = NOW()
 WHERE id = $1
+  AND tenant_id = $2
 RETURNING
   id,
+  tenant_id,
   protocolo,
   titulo,
   descricao,

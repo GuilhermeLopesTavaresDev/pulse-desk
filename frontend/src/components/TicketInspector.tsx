@@ -1,6 +1,6 @@
 import { FormEvent, useState } from 'react';
-import { Lock, MessageSquarePlus, UserCheck } from 'lucide-react';
-import { Chamado, ChamadoStatus, Comentario } from '../types';
+import { Edit3, Lock, MessageSquarePlus, Trash2 } from 'lucide-react';
+import { Chamado, ChamadoStatus, Comentario, FuncionarioOption } from '../types';
 import {
   formatTimestampShort,
   PRIORITY_DOT_COLORS,
@@ -11,40 +11,56 @@ import { Button } from './ui/Button';
 import { SlaProgressBar } from './ui/SlaProgressBar';
 import { StateMachineStepper } from './ui/StateMachineStepper';
 
-const OPERATORS = ['Bruno Mendes', 'Carla Nogueira', 'Ana Costa', 'Diego Martins'];
-
 interface TicketInspectorProps {
   chamado: Chamado;
   comentarios: Comentario[];
+  funcionarioOptions: FuncionarioOption[];
+  currentUserName: string;
+  canEdit: boolean;
+  canDelete: boolean;
+  onEditClick: () => void;
+  onDelete: (id: string) => Promise<void>;
   onTransitionStatus: (id: string, status: ChamadoStatus) => Promise<void>;
-  onAssign: (id: string, responsavelNome: string) => Promise<void>;
-  onAddComentario: (
+  onAssign: (
     id: string,
-    payload: { autorNome: string; conteudo: string; interno: boolean },
+    payload: { responsavelId?: string | null; responsavelNome: string },
   ) => Promise<void>;
+  onAddComentario: (id: string, payload: { conteudo: string; interno: boolean }) => Promise<void>;
 }
 
 export function TicketInspector({
   chamado,
   comentarios,
+  funcionarioOptions,
+  currentUserName,
+  canEdit,
+  canDelete,
+  onEditClick,
+  onDelete,
   onTransitionStatus,
   onAssign,
   onAddComentario,
 }: TicketInspectorProps) {
-  const [assigneeInput, setAssigneeInput] = useState('');
-  const [commentAuthor, setCommentAuthor] = useState('Ana Costa');
   const [commentBody, setCommentBody] = useState('');
   const [commentInternal, setCommentInternal] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  async function handleAssignSubmit(e: FormEvent) {
-    e.preventDefault();
-    const target = assigneeInput.trim();
-    if (!target) return;
+  async function handleAssignSelect(selectedId: string) {
+    const found = funcionarioOptions.find((f) => f.id === selectedId);
+    if (!found) return;
     setBusy(true);
     try {
-      await onAssign(chamado.id, target);
-      setAssigneeInput('');
+      await onAssign(chamado.id, { responsavelId: found.id, responsavelNome: found.name });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleDeleteClick() {
+    if (!window.confirm(`Excluir permanentemente o chamado ${chamado.protocolo}?`)) return;
+    setBusy(true);
+    try {
+      await onDelete(chamado.id);
     } finally {
       setBusy(false);
     }
@@ -56,7 +72,6 @@ export function TicketInspector({
     setBusy(true);
     try {
       await onAddComentario(chamado.id, {
-        autorNome: commentAuthor.trim() || 'Operador',
         conteudo: commentBody.trim(),
         interno: commentInternal,
       });
@@ -82,16 +97,30 @@ export function TicketInspector({
           <span className="text-muted mono" style={{ fontSize: '0.72rem', marginLeft: 'auto' }}>
             Aberto em {formatTimestampShort(chamado.created_at)}
           </span>
+          {canEdit && (
+            <Button variant="secondary" size="sm" onClick={onEditClick} disabled={busy}>
+              <Edit3 size={12} />
+              Editar
+            </Button>
+          )}
+          {canDelete && (
+            <Button
+              variant="danger"
+              size="sm"
+              onClick={() => void handleDeleteClick()}
+              disabled={busy}
+            >
+              <Trash2 size={12} />
+              Excluir
+            </Button>
+          )}
         </div>
 
         <h1 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 600, lineHeight: 1.35 }}>
           {chamado.titulo}
         </h1>
 
-        <p
-          className="text-secondary"
-          style={{ margin: 0, fontSize: '0.84rem', lineHeight: 1.55 }}
-        >
+        <p className="text-secondary" style={{ margin: 0, fontSize: '0.84rem', lineHeight: 1.55 }}>
           {chamado.descricao}
         </p>
       </div>
@@ -109,12 +138,12 @@ export function TicketInspector({
 
         <div style={{ borderTop: '1px solid var(--border-hairline)', paddingTop: 12 }}>
           <div className="text-muted" style={{ fontSize: '0.73rem', marginBottom: 7 }}>
-            Máquina de Estados — clique em uma transição válida:
+            Máquina de Estados {canEdit ? '— clique em uma transição válida:' : ''}
           </div>
           <StateMachineStepper
             currentStatus={chamado.status}
             allowedNextStatuses={chamado.allowed_next_statuses}
-            disabled={busy}
+            disabled={busy || !canEdit}
             onTransition={(nextStatus) => {
               void onTransitionStatus(chamado.id, nextStatus);
             }}
@@ -148,46 +177,33 @@ export function TicketInspector({
               {chamado.responsavel_nome ?? 'Não atribuído'}
             </strong>
           </div>
-          <div style={{ display: 'flex', gap: 6 }}>
+          {canEdit && (
             <select
               className="pd-select"
-              value=""
+              value={chamado.responsavel_id ?? ''}
+              disabled={busy}
               onChange={(e) => {
                 if (e.target.value) {
-                  void onAssign(chamado.id, e.target.value);
+                  void handleAssignSelect(e.target.value);
                 }
               }}
-              aria-label="Selecionar responsável"
+              aria-label="Atribuir responsável"
             >
-              <option value="">Atribuir operador...</option>
-              {OPERATORS.map((op) => (
-                <option key={op} value={op}>
-                  {op}
+              <option value="">Selecionar funcionário...</option>
+              {funcionarioOptions.map((op) => (
+                <option key={op.id} value={op.id}>
+                  {op.name} — {op.cargo}
                 </option>
               ))}
             </select>
-          </div>
-          <form onSubmit={handleAssignSubmit} style={{ display: 'flex', gap: 6 }}>
-            <input
-              className="pd-input"
-              placeholder="Ou digite outro nome..."
-              value={assigneeInput}
-              onChange={(e) => setAssigneeInput(e.target.value)}
-            />
-            <Button type="submit" size="sm" disabled={busy || !assigneeInput.trim()}>
-              <UserCheck size={13} />
-              Definir
-            </Button>
-          </form>
+          )}
         </div>
       </div>
 
       <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <h2 style={{ margin: 0, fontSize: '0.88rem', fontWeight: 600 }}>
-            Timeline de Atendimento ({comentarios.length})
-          </h2>
-        </div>
+        <h2 style={{ margin: 0, fontSize: '0.88rem', fontWeight: 600 }}>
+          Timeline de Atendimento ({comentarios.length})
+        </h2>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {comentarios.length === 0 ? (
@@ -202,7 +218,7 @@ export function TicketInspector({
                 style={{
                   padding: '10px 13px',
                   borderColor: com.interno ? 'var(--sla-risk-border)' : 'var(--border-hairline)',
-                  background: com.interno ? 'rgba(245, 158, 11, 0.05)' : 'var(--bg-panel)',
+                  background: com.interno ? 'var(--sla-risk-soft)' : 'var(--bg-panel)',
                 }}
               >
                 <div
@@ -235,51 +251,62 @@ export function TicketInspector({
           )}
         </div>
 
-        <form
-          onSubmit={handleCommentSubmit}
-          className="pd-panel"
-          style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 9 }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <input
-              className="pd-input"
-              style={{ maxWidth: 200 }}
-              placeholder="Autor"
-              value={commentAuthor}
-              onChange={(e) => setCommentAuthor(e.target.value)}
-            />
-            <label
+        {canEdit && (
+          <form
+            onSubmit={handleCommentSubmit}
+            className="pd-panel"
+            style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 9 }}
+          >
+            <div
               style={{
-                display: 'inline-flex',
+                display: 'flex',
                 alignItems: 'center',
-                gap: 6,
-                fontSize: '0.78rem',
-                color: 'var(--text-secondary)',
-                cursor: 'pointer',
+                justifyContent: 'space-between',
+                gap: 10,
+                flexWrap: 'wrap',
               }}
             >
-              <input
-                type="checkbox"
-                checked={commentInternal}
-                onChange={(e) => setCommentInternal(e.target.checked)}
-              />
-              Nota interna (visível apenas para operação)
-            </label>
-          </div>
-          <textarea
-            className="pd-textarea"
-            rows={2}
-            placeholder="Registrar diagnóstico técnico ou resposta ao solicitante..."
-            value={commentBody}
-            onChange={(e) => setCommentBody(e.target.value)}
-          />
-          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-            <Button type="submit" variant="primary" size="sm" disabled={busy || !commentBody.trim()}>
-              <MessageSquarePlus size={13} />
-              Publicar Atualização
-            </Button>
-          </div>
-        </form>
+              <span className="text-muted" style={{ fontSize: '0.75rem' }}>
+                Publicando como <strong style={{ color: 'var(--text-primary)' }}>{currentUserName}</strong>
+              </span>
+              <label
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  fontSize: '0.78rem',
+                  color: 'var(--text-secondary)',
+                  cursor: 'pointer',
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={commentInternal}
+                  onChange={(e) => setCommentInternal(e.target.checked)}
+                />
+                Nota interna (visível apenas para operação)
+              </label>
+            </div>
+            <textarea
+              className="pd-textarea"
+              rows={2}
+              placeholder="Registrar diagnóstico técnico ou resposta ao solicitante..."
+              value={commentBody}
+              onChange={(e) => setCommentBody(e.target.value)}
+            />
+            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+              <Button
+                type="submit"
+                variant="primary"
+                size="sm"
+                disabled={busy || !commentBody.trim()}
+              >
+                <MessageSquarePlus size={13} />
+                Publicar Atualização
+              </Button>
+            </div>
+          </form>
+        )}
       </section>
     </div>
   );

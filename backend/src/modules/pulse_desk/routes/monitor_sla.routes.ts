@@ -1,5 +1,8 @@
 import { Router } from 'express';
-import { optionalAuth } from '../../users/middlewares/auth.middleware';
+import {
+  requireAuth,
+  requirePermission,
+} from '../../users/middlewares/auth.middleware';
 import { monitorSlaController } from '../controllers/monitor_sla.controller';
 import {
   validateDispatchSlaAlerts,
@@ -8,12 +11,22 @@ import {
 
 export const monitorSlaRouter = Router();
 
-monitorSlaRouter.use(optionalAuth);
+monitorSlaRouter.use(requireAuth);
 
-monitorSlaRouter.get('/metrics', monitorSlaController.metrics);
-monitorSlaRouter.get('/risco', validateListSlaRisk, monitorSlaController.listRisco);
+monitorSlaRouter.get(
+  '/metrics',
+  requirePermission('monitor_sla', 'view'),
+  monitorSlaController.metrics,
+);
+monitorSlaRouter.get(
+  '/risco',
+  requirePermission('monitor_sla', 'view'),
+  validateListSlaRisk,
+  monitorSlaController.listRisco,
+);
 monitorSlaRouter.post(
   '/dispatch-alerts',
+  requirePermission('monitor_sla', 'edit'),
   validateDispatchSlaAlerts,
   monitorSlaController.dispatchAlerts,
 );

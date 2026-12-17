@@ -1,5 +1,6 @@
 SELECT
   c.id,
+  c.tenant_id,
   c.protocolo,
   c.titulo,
   c.descricao,
@@ -19,23 +20,16 @@ SELECT
   c.created_at,
   c.updated_at
 FROM chamados c
-INNER JOIN filas f ON f.id = c.fila_id
-WHERE ($1::text IS NULL OR c.status = $1)
-  AND ($2::text IS NULL OR c.prioridade = $2)
-  AND ($3::uuid IS NULL OR c.fila_id = $3)
+INNER JOIN filas f ON f.id = c.fila_id AND f.tenant_id = c.tenant_id
+WHERE c.tenant_id = $1
+  AND ($2::text IS NULL OR c.status = $2)
+  AND ($3::text IS NULL OR c.prioridade = $3)
+  AND ($4::uuid IS NULL OR c.fila_id = $4)
   AND (
-    $4::text IS NULL
-    OR c.titulo ILIKE '%' || $4 || '%'
-    OR c.protocolo ILIKE '%' || $4 || '%'
-    OR c.solicitante_nome ILIKE '%' || $4 || '%'
+    $5::text IS NULL
+    OR c.protocolo ILIKE '%' || $5 || '%'
+    OR c.titulo ILIKE '%' || $5 || '%'
+    OR c.solicitante_nome ILIKE '%' || $5 || '%'
   )
-ORDER BY
-  CASE c.status
-    WHEN 'aberto' THEN 1
-    WHEN 'em_andamento' THEN 2
-    WHEN 'aguardando_cliente' THEN 3
-    WHEN 'resolvido' THEN 4
-    ELSE 5
-  END ASC,
-  c.sla_due_at ASC
-LIMIT $5 OFFSET $6;
+ORDER BY c.created_at DESC
+LIMIT $6 OFFSET $7;

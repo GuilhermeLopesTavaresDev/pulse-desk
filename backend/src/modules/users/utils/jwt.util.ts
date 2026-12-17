@@ -3,9 +3,10 @@ import { env } from '../../../config/env';
 
 export interface AuthTokenPayload {
   sub: string;
+  tenantId: string;
+  perfilId: string;
   email: string;
   name: string;
-  role: 'admin' | 'agent' | 'viewer';
 }
 
 export function signAuthToken(payload: AuthTokenPayload): string {
@@ -20,14 +21,20 @@ export function verifyAuthToken(token: string): AuthTokenPayload {
     issuer: 'pulse-desk',
   });
 
-  if (typeof decoded === 'string' || !decoded.sub) {
+  if (
+    typeof decoded === 'string' ||
+    !decoded.sub ||
+    !decoded.tenantId ||
+    !decoded.perfilId
+  ) {
     throw new Error('Token payload inválido');
   }
 
   return {
     sub: String(decoded.sub),
+    tenantId: String(decoded.tenantId),
+    perfilId: String(decoded.perfilId),
     email: String(decoded.email),
     name: String(decoded.name),
-    role: decoded.role as AuthTokenPayload['role'],
   };
 }
