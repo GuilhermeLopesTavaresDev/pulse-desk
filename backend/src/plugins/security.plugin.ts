@@ -5,13 +5,13 @@ import helmet from 'helmet';
 import { env } from '../config/env';
 
 export const globalRateLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 300,
+  windowMs: 60 * 1000,
+  max: 180,
   standardHeaders: true,
   legacyHeaders: false,
   message: {
     error: 'TOO_MANY_REQUESTS',
-    message: 'Muitas requisições deste IP. Tente novamente em alguns minutos.',
+    message: 'Muitas requisições deste IP. Aguarde alguns segundos e tente novamente.',
   },
 });
 

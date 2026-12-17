@@ -161,12 +161,14 @@ export function usePulseDesk({
     void loadAll(false);
   }, [enabled, loadAll]);
 
-  // Silent 30s background refresh for live SLA & notifications
+  // Silent 60s background refresh for live SLA & notifications (paused when tab is hidden)
   useEffect(() => {
     if (!enabled) return;
     const timer = window.setInterval(() => {
-      void loadAll(true);
-    }, 30_000);
+      if (!document.hidden) {
+        void loadAll(true);
+      }
+    }, 60_000);
     return () => window.clearInterval(timer);
   }, [enabled, loadAll]);
 
